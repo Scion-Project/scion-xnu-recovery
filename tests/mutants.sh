@@ -30,7 +30,7 @@ run_module flash "flash/flash.c flash/policy.c" \
 	"tests/test_flash.c tests/fakedev.c flash/flash.c flash/policy.c common/crypto.c"
 run_module wpa "net/wpa.c" "tests/test_wpa.c net/wpa.c common/crypto.c"
 [ -f net/channel.c ] && run_module channel "common/manifest.c net/channel.c" \
-	"tests/test_channel.c net/channel.c net/http.c common/manifest.c common/crypto.c"
+	"tests/test_channel.c net/channel.c net/channel_flash.c net/http.c common/manifest.c common/crypto.c flash/flash.c flash/policy.c tests/fakedev.c"
 [ -f usb/server.c ] && run_module usb "usb/server.c usb/proto.c" \
 	"tests/test_usb.c usb/server.c usb/proto.c tests/fakedev.c flash/flash.c flash/policy.c common/crypto.c common/manifest.c"
 

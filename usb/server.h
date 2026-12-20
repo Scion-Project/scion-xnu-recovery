@@ -21,6 +21,8 @@ struct usb_env {
 	int (*reboot)(void *ctx, int target);                   /* 0 system, 1 recovery, 2 download */
 	const char *(*log)(void *ctx);                          /* the log's tail, for USB_LOG */
 	void (*progress)(void *ctx, const char *what, uint64_t done, uint64_t total);  /* the UI's progress screen */
+	/* whoever holds the phone allowed writes (the USB page's confirm): BEGIN is refused until then. NULL: allowed */
+	int (*may_write)(void *ctx);
 };
 
 struct usb_server {

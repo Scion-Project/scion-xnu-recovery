@@ -248,7 +248,7 @@ static int verify(struct usb_server *s, const struct usb_frame_in *f)
 
 static int read_ud(struct usb_server *s, const struct usb_frame_in *f)
 {
-	static uint8_t b[USB_MAX_PAYLOAD];
+	static uint8_t b[USB_MAX_PAYLOAD + 2 * 65536];
 	struct part ud;
 	void *h;
 	if (f->len != 12 || userdata(s, &ud) != 0) {
@@ -262,9 +262,11 @@ static int read_ud(struct usb_server *s, const struct usb_frame_in *f)
 	if (s->env.ops->open(s->env.ops_ctx, ud.dev, 0, &h) != 0) {
 		return err(s, f, "USERDATA could not be opened");
 	}
-	int e = s->env.ops->pread(h, b, n, off);
+	/* the device moves whole blocks: read the blocks the range touches, answer with the range */
+	uint64_t bs = ud.block_size, start = off - off % bs, end = (off + n + bs - 1) / bs * bs;
+	int e = bs == 0 || bs > 65536 || end > size ? -1 : s->env.ops->pread(h, b, (size_t)(end - start), start);
 	s->env.ops->close(h);
-	return e ? err(s, f, "USERDATA could not be read") : reply(s, f, 0, b, n);
+	return e ? err(s, f, "USERDATA could not be read") : reply(s, f, 0, b + (off - start), n);
 }
 
 static int handle(struct usb_server *s, const struct usb_frame_in *f)
@@ -285,6 +287,9 @@ static int handle(struct usb_server *s, const struct usb_frame_in *f)
 	case USB_CHUNK_HASHES:
 		return chunk_hashes(s, f);
 	case USB_BEGIN:
+		if (s->env.may_write && !s->env.may_write(s->env.ctx)) {
+			return err(s, f, "writes are not allowed yet: confirm on the phone's USB page");
+		}
 		return begin(s, f);
 	case USB_DATA:
 		return data(s, f);

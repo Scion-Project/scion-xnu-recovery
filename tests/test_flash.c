@@ -194,6 +194,29 @@ int main(void)
 		flash_close(&f);
 	}
 
+	/* a boot.img that is not whole blocks: its last block keeps what the device had past the image's end */
+	{
+		static uint8_t odd[3 * 4096 + 1000];
+		uint8_t s[32], bad[32];
+		struct fakepart *bp = fakedev_find(&d, "BOOT");
+		for (size_t i = 0; i < sizeof(odd); i++) {
+			odd[i] = (uint8_t)(i * 13 + 1);
+		}
+		sha256(odd, sizeof(odd), s);
+		memset(bp->data + 3 * 4096, 0xee, 4096);
+		CHECK(try_boot(odd, sizeof(odd), s) == FLASH_OK);
+		CHECK(memcmp(bp->data, odd, sizeof(odd)) == 0 && bp->data[3 * 4096 + 1000] == 0xee && bp->data[4 * 4096 - 1] == 0xee);
+		uint64_t w = bp->writes;
+		memcpy(bad, s, 32);
+		bad[5] ^= 4;
+		CHECK(try_boot(odd, sizeof(odd), bad) == FLASH_HASH && bp->writes == w);
+		odd[7] ^= 1;
+		sha256(odd, sizeof(odd), s);
+		d.corrupt_writes = 1;
+		CHECK(try_boot(odd, sizeof(odd), s) == FLASH_READBACK);
+		d.corrupt_writes = 0;
+	}
+
 	/* one writer at a time */
 	{
 		struct flash f, g;

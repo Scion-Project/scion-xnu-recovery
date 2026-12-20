@@ -29,6 +29,8 @@ static long w_host(void *ctx, const void *buf, size_t n)
 	return (long)n;
 }
 static int do_reboot(void *ctx, int t) { (void)ctx; rebooted = t; return 0; }
+static int allowed;
+static int deny(void *ctx) { (void)ctx; return allowed; }
 static const char *log_tail(void *ctx) { (void)ctx; return "line one\nline two\n"; }
 
 /* the host side: send a request, decode the one reply */
@@ -97,7 +99,7 @@ static void setup(void)
 	fakedev_free(&d);
 	fakedev_s9(&d, UD_BLOCKS);
 	struct usb_env env = { &fakedev_ops, &d, CHUNK, piece, sizeof(piece), "SM-G960F", "test", NULL, w_host,
-		do_reboot, log_tail, NULL };
+		do_reboot, log_tail, NULL, NULL };
 	usb_server_init(&srv, &env);
 }
 
@@ -283,6 +285,21 @@ int main(void)
 
 	CHECK(req(USB_REBOOT, "\x02", 1) == 0 && rebooted == 2);
 	CHECK(req(USB_REBOOT, "\x03", 1) == -1);
+
+	/* writes wait for the phone's confirm: BEGIN refused, nothing written, until may_write says yes */
+	{
+		static uint8_t img[64 << 10];
+		uint8_t bs[32];
+		memset(img, 0x5a, sizeof(img));
+		sha256(img, sizeof(img), bs);
+		srv.env.may_write = deny;
+		uint64_t before = fakedev_find(&d, "BOOT")->writes;
+		CHECK(begin(USB_T_BOOT, 0, sizeof(img), bs) == -1 && strstr((char *)rep_payload, "confirm on the phone"));
+		CHECK(fakedev_find(&d, "BOOT")->writes == before);
+		CHECK(req(USB_PROT, NULL, 0) == 0);             /* reading is not a write */
+		allowed = 1;
+		CHECK(send_piece(USB_T_BOOT, 0, img, sizeof(img), bs) == 0 && fakedev_find(&d, "BOOT")->writes > before);
+	}
 	fakedev_free(&d);
 	return CHECK_DONE("usb");
 }

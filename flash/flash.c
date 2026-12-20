@@ -78,14 +78,20 @@ void flash_close(struct flash *f)
 	}
 }
 
-static enum flash_err hash_device(const struct blkdev_ops *ops, void *h, uint64_t off, uint64_t len, uint8_t out[32])
+/* sha256 of [off, off + len): read in whole blocks (a raw device moves nothing smaller), hashed to the byte */
+static enum flash_err hash_device(const struct blkdev_ops *ops, void *h, uint64_t off, uint64_t len, uint32_t bs,
+    uint8_t out[32])
 {
 	struct sha256 s;
 
+	if (bs == 0 || IO_PIECE % bs || off % bs) {
+		return FLASH_ALIGN;
+	}
 	sha256_init(&s);
 	while (len) {
 		size_t take = len < IO_PIECE ? (size_t)len : IO_PIECE;
-		if (ops->pread(h, io_buf, take, off) != 0) {
+		size_t whole = (take + bs - 1) / bs * bs;
+		if (ops->pread(h, io_buf, whole, off) != 0) {
 			return FLASH_IO;
 		}
 		sha256_update(&s, io_buf, take);
@@ -133,7 +139,7 @@ enum flash_err flash_write_at(struct flash *f, uint64_t off, const void *buf, si
 		return FLASH_IO;
 	}
 	/* read back from the device, not from any copy of ours */
-	if (hash_device(f->ops, f->h, off, len, got) != FLASH_OK) {
+	if (hash_device(f->ops, f->h, off, len, f->part.block_size, got) != FLASH_OK) {
 		say(f, "the read-back failed: the partition is suspect");
 		return FLASH_IO;
 	}
@@ -144,9 +150,60 @@ enum flash_err flash_write_at(struct flash *f, uint64_t off, const void *buf, si
 	return FLASH_OK;
 }
 
+/*
+ * The whole image at offset 0. A boot.img need not be whole blocks: then its last block is what the device holds
+ * there with the image's tail laid over it, and the read-back hashes exactly the image's bytes from the device.
+ */
 enum flash_err flash_write_image(struct flash *f, const void *img, size_t len, const uint8_t sha[32])
 {
-	return flash_write_at(f, 0, img, len, sha);
+	static uint8_t last[IO_PIECE];
+	uint32_t bs = f->part.block_size;
+	size_t whole = bs ? len - len % bs : len, tail = len - whole;
+	uint64_t size = f->part.blocks * f->part.block_size;
+	uint8_t got[32];
+
+	if (tail == 0) {
+		return flash_write_at(f, 0, img, len, sha);
+	}
+	if (!f->h) {
+		say(f, "not open");
+		return FLASH_IO;
+	}
+	if (SXR_CHECK(9) && (whole + bs > size || bs > sizeof(last))) {
+		say(f, "the image does not fit the partition");
+		return FLASH_SIZE;
+	}
+	sha256(img, len, got);
+	if (SXR_CHECK(11) && !ct_equal(got, sha, 32)) {
+		say(f, "the image does not match its sha256: nothing written");
+		return FLASH_HASH;
+	}
+	if (f->ops->pread(f->h, last, bs, whole) != 0) {
+		say(f, "the last block could not be read: nothing written");
+		return FLASH_IO;
+	}
+	memcpy(last, (const uint8_t *)img + whole, tail);
+	for (size_t done = 0; done < whole;) {
+		size_t take = whole - done < IO_PIECE ? whole - done : IO_PIECE;
+		if (f->ops->pwrite(f->h, (const uint8_t *)img + done, take, done) != 0) {
+			say(f, "a write failed part way: the partition is suspect");
+			return FLASH_IO;
+		}
+		done += take;
+	}
+	if (f->ops->pwrite(f->h, last, bs, whole) != 0 || f->ops->sync(f->h) != 0) {
+		say(f, "the last block's write was not confirmed: the partition is suspect");
+		return FLASH_IO;
+	}
+	if (hash_device(f->ops, f->h, 0, len, bs, got) != FLASH_OK) {
+		say(f, "the read-back failed: the partition is suspect");
+		return FLASH_IO;
+	}
+	if (SXR_CHECK(12) && !ct_equal(got, sha, 32)) {
+		say(f, "written, but the read-back differs: the partition is suspect, do not reboot");
+		return FLASH_READBACK;
+	}
+	return FLASH_OK;
 }
 
 enum flash_err flash_hash_range(const struct blkdev_ops *ops, void *ctx, const struct part *p, uint64_t off, uint64_t len,
@@ -161,7 +218,7 @@ enum flash_err flash_hash_range(const struct blkdev_ops *ops, void *ctx, const s
 	if (ops->open(ctx, p->dev, 0, &h) != 0) {
 		return FLASH_IO;
 	}
-	e = hash_device(ops, h, off, len, out);
+	e = hash_device(ops, h, off, len, p->block_size, out);
 	ops->close(h);
 	return e;
 }

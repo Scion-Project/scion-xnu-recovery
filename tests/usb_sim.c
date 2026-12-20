@@ -43,7 +43,7 @@ int main(int argc, char **argv)
 	d.corrupt_writes = argc > 2;
 	uint8_t *piece = malloc(48u << 20);
 	struct usb_env env = { &fakedev_ops, &d, chunk, piece, 48u << 20, "SM-G960F (simulated)", "usb_sim", NULL, w, rb,
-		NULL, NULL };
+		NULL, NULL, NULL };
 	usb_server_init(&srv, &env);
 	fprintf(stdout, "usb> scion-xnu-recovery simulator up\r\n");
 	fflush(stdout);

@@ -119,6 +119,9 @@ static int f_pread(void *h, void *buf, size_t n, uint64_t off)
 	if (off > size || n > size - off) {
 		return EIO;
 	}
+	if (off % x->f->p.block_size || n % x->f->p.block_size) {
+		return EINVAL;  /* a raw device moves whole blocks, as the phone's does */
+	}
 	memcpy(buf, x->f->data + off, n);
 	return 0;
 }
@@ -132,6 +135,9 @@ static int f_pwrite(void *h, const void *buf, size_t n, uint64_t off)
 	}
 	if (off > size || n > size - off) {
 		return EIO;
+	}
+	if (off % x->f->p.block_size || n % x->f->p.block_size) {
+		return EINVAL;
 	}
 	memcpy(x->f->data + off, buf, n);
 	if (x->d->corrupt_writes && n) {

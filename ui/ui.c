@@ -370,7 +370,8 @@ static void page_keyboard(struct ctx *x)
 		for (int i = 0; i < len; i++) {
 			char ch = rows[r][i];
 			if (s->kb_shift && ch >= 'a' && ch <= 'z') ch = (char)(ch - 32);
-			int f = target(x, rx, ky, kw, kh, A_KEY, (unsigned char)ch);
+			/* the touch target takes the gaps too: 33 dp = 133 px on the S9 */
+			int f = target(x, rx - gap / 2, ky - D(5), kw + gap, kh + D(10), A_KEY, (unsigned char)ch);
 			fill_rrect(x->c, rx, ky, kw, kh, D(10), solid(f ? C_ACCENT : C_SURFACE2));
 			char t[2] = { ch, 0 };
 			int c2 = font_cap_height(x->f->regular, D(20));

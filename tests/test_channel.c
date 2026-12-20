@@ -4,6 +4,8 @@
  * replies, and the ways a server or a channel can be wrong), writing into a fake BOOT and USERDATA.
  */
 #include "../net/channel.h"
+#include "../net/channel_flash.h"
+#include "fakedev.h"
 #include "../common/crypto.h"
 #include "check.h"
 
@@ -352,5 +354,30 @@ int main(void)
 	CHECK(install() != 0 && strstr(why, "MANIFEST refused") != NULL && phone_untouched());
 	CHECK(channel_install(&dialer, "ftp://x/", &tgt, &bufs, NULL, NULL, &m, why) != 0);
 
+	/* the same install through flash/ on the pretend S9: BOOT and USERDATA written and read back, nothing else */
+	{
+		static struct fakedev fd;
+		struct channel_flash cf;
+		struct channel_target ft;
+		static char before[4096], after[4096];
+		fakedev_s9(&fd, (8ull << 30) / 4096);
+		CHECK(flash_protected_hashes(&fakedev_ops, &fd, before, sizeof(before)) == FLASH_OK);
+		make_channel(1);
+		CHECK(channel_flash_target(&cf, &fakedev_ops, &fd, CHUNK, &ft) == 0 && ft.userdata_bytes == 8ull << 30);
+		CHECK(channel_install(&dialer, "http://channel.local:8080/s9/current/", &ft, &bufs, NULL, NULL, &m, why) == 0);
+		channel_flash_close(&cf);
+		CHECK(memcmp(fakedev_find(&fd, "USERDATA")->data, root_img, sizeof(root_img)) == 0);
+		CHECK(memcmp(fakedev_find(&fd, "BOOT")->data, boot_img, sizeof(boot_img)) == 0);
+		CHECK(flash_protected_hashes(&fakedev_ops, &fd, after, sizeof(after)) == FLASH_OK && strcmp(before, after) == 0);
+		/* a write that lands wrong: the read-back stops the install, and the reason says so */
+		make_channel(1);
+		fakedev_find(&fd, "USERDATA")->data[2 * CHUNK] ^= 1;    /* chunk 2 must be written again */
+		fd.corrupt_writes = 1;
+		CHECK(channel_flash_target(&cf, &fakedev_ops, &fd, CHUNK, &ft) == 0);
+		CHECK(channel_install(&dialer, "http://channel.local:8080/s9/current/", &ft, &bufs, NULL, NULL, &m, why) != 0);
+		CHECK(strstr(cf.why, "read-back differs") != NULL);
+		channel_flash_close(&cf);
+		fakedev_free(&fd);
+	}
 	return CHECK_DONE("channel");
 }
