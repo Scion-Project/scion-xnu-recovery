@@ -45,3 +45,20 @@ _sxr_fork:
 2:	ret
 1:	neg	x0, x0
 	ret
+
+	// int sxr_pipe(int fds[2]): 0, or -errno. XNU's pipe returns the two descriptors in x0 and x1.
+	.globl _sxr_pipe
+	.p2align 2
+_sxr_pipe:
+	str	x0, [sp, #-16]!
+	mov	x16, #42
+	svc	#0x80
+	b.cs	1f
+	ldr	x9, [sp], #16
+	str	w0, [x9]
+	str	w1, [x9, #4]
+	mov	x0, #0
+	ret
+1:	add	sp, sp, #16
+	neg	x0, x0
+	ret

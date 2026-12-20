@@ -48,6 +48,7 @@ int access(const char *p, int m) { return (int)S2(SYS_access, p, m); }
 pid_t getpid(void) { return (pid_t)S0(SYS_getpid); }
 pid_t setsid(void) { return (pid_t)S0(SYS_setsid); }
 pid_t fork(void) { return (pid_t)ret(sxr_fork()); }
+int pipe(int fds[2]) { return (int)ret(sxr_pipe(fds)); }
 int execve(const char *p, char *const a[], char *const e[]) { return (int)S3(SYS_execve, p, a, e); }
 void _exit(int c) { sxr_syscall(SYS_exit, c, 0, 0, 0, 0, 0); for (;;) { } }
 pid_t waitpid(pid_t p, int *st, int o) { return (pid_t)S4(SYS_wait4, p, st, o, 0); }

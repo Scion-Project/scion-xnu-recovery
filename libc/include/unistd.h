@@ -14,6 +14,7 @@ void sync(void);
 int unlink(const char *p);
 int access(const char *p, int mode);
 pid_t fork(void);
+int pipe(int fds[2]);
 pid_t getpid(void);
 pid_t setsid(void);
 int execve(const char *p, char *const argv[], char *const envp[]);

@@ -45,4 +45,5 @@
 #define SYS_fstat64 339
 long sxr_syscall(long n, long a, long b, long c, long d, long e, long f);
 int sxr_fork(void);
+long sxr_pipe(int fds[2]);
 #endif
