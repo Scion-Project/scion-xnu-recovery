@@ -1,0 +1,1 @@
+sweetdef=0 debug=0xc serial=3 cpus=8 rd=md0 cs_enforcement_disable=1 cs_integrity_skip=1 wdt=-1 usb_gadget=5 sweetpanic=1 tmu=3 sweetchg=2 a5fb_keep_on=1 a5fb_noconsole=1 s6sy761=1 exynos_keys=1 ufs=2 ufs_write=2 wifi_pcie=6 brcmfmac=8 wifi_delay=5 wifi_dir=/mnt/root/private/var/hakios/wifi
