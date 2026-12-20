@@ -191,3 +191,16 @@ int font_cap_height(struct font *f, float px)
 	}
 	return (int)(px * 0.7f);
 }
+
+void font_close(struct font *f)
+{
+	if (!f) {
+		return;
+	}
+	for (int i = 0; i < SIZES; i++) {
+		for (int k = 0; k < SLOTS; k++) {
+			free(f->sizes[i].g[k].bits);
+		}
+	}
+	free(f);
+}

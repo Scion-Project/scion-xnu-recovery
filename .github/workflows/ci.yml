@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: MIT-0
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  host-tests:
+    name: host tests, mutants, cross-checks, USB simulator
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld zlib1g-dev
+      - name: unit tests (gcc, ASan + UBSan)
+        run: make unit CC=gcc
+      - name: unit tests (clang, ASan + UBSan)
+        run: make unit CC=clang OUT=./out-clang
+      - name: every safety check removed in turn must fail a test
+        run: make mutants
+      - name: MANIFEST and WPA2 values against an independent Python reading
+        run: make crossref
+      - name: the host client against the device server on a pretend S9
+        run: make usb-sim
+  target:
+    name: arm64 XNU build (libc/, no SDK) and link check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: compile every source for arm64-apple-ios, link with ld64.lld
+        run: make target-check
+      - name: nothing from an Apple SDK, no GPL
+        run: |
+          ! grep -rIl --exclude-dir=.git --exclude-dir=.github -E "#include <(TargetConditionals|mach/|IOKit/|CoreFoundation/|Availability)" . || exit 1
+          ! grep -rIl --exclude-dir=.git --exclude-dir=.github -E "GNU General Public License|SPDX-License-Identifier: *(GPL|LGPL)" . || exit 1
+          missing=$(grep -rIL --include='*.c' --include='*.h' --include='*.S' --include='*.py' --include='*.sh' \
+            --exclude-dir=third_party "SPDX-License-Identifier" . || true)
+          [ -z "$missing" ] || { echo "no SPDX line: $missing"; exit 1; }
+  previews:
+    name: UI previews (PNG, every page at 1440x2960)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: tools
+        run: sudo apt-get update && sudo apt-get install -y zlib1g-dev
+      - name: render
+        run: make previews
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-previews
+          path: out/previews/
+          if-no-files-found: error

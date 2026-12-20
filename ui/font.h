@@ -10,6 +10,7 @@
 struct font;
 /* data stays owned by the caller and must outlive the font */
 struct font *font_open(const uint8_t *data, size_t len);
+void font_close(struct font *f);       /* the font and every glyph it has cached (the data stays the caller's) */
 int text_width(struct font *f, float px, const char *s);
 /* the baseline at y; returns the x after the text */
 int draw_text(struct canvas *c, struct font *f, float px, int x, int y, uint32_t color, const char *s);

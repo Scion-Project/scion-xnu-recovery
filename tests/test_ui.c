@@ -86,5 +86,9 @@ int main(void)
 	s.page = PG_KEYBOARD;
 	ui_draw(&c, &f, &s);
 	CHECK(s.targets[0].a == A_BACK && s.targets[1].a == A_KEY && s.targets[1].arg == 'q');
+	font_close(f.regular);
+	font_close(f.semibold);
+	free(r);
+	free(sb);
 	return CHECK_DONE("ui");
 }

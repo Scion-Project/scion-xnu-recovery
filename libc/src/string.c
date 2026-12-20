@@ -96,3 +96,7 @@ char *strstr(const char *h, const char *n)
 	}
 	return l ? NULL : (char *)(uintptr_t)h;
 }
+
+/* clang emits calls to bzero for Darwin targets even with -fno-builtin */
+void bzero(void *p, size_t n);
+void bzero(void *p, size_t n) { memset(p, 0, n); }

@@ -225,7 +225,7 @@ static void kv(struct ctx *x, float y, const char *k, const char *v, int check)
 static void short_hash(char out[24], const char *h)
 {
 	if (strlen(h) < 64) {
-		snprintf(out, 24, "%s", h);
+		snprintf(out, 24, "%.23s", h);
 		return;
 	}
 	snprintf(out, 24, "%.8s…%.8s", h, h + 56);
