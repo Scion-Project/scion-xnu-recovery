@@ -34,10 +34,11 @@ struct abi_fb_rect { int32_t x, y, w, h; };
 /* --- proposed: /dev/hakios-usbser, the USB serial gadget's second data interface as a byte pipe (gap "usb") */
 #define ABI_USBSER_DEVICE "/dev/hakios-usbser"
 
-/* --- proposed: recovery storage (gap "rufs"). With boot-arg ufs_recovery=1 the UFS driver starts without
- * rd=ufsroot0, and makes a raw character node /dev/rufs_<NAME> and a block node /dev/ufs_<NAME> for every GPT entry.
- * Writes are refused in the kernel to every node except rufs_BOOT and rufs_USERDATA. The table, as the driver read
- * it, is a sysctl: */
+/* --- storage. EXISTS: with ufs=2 on the line the sboot loader serves the phone's storage and scion-kernel's UFS driver
+ * (drivers/storage/ufs) makes a block node /dev/ufs_<NAME> and a raw node /dev/rufs_<NAME> for every GPT entry, read
+ * only; ufs_write=1 lets ONE partition, the loader's offer, take writes. PROPOSED (gap "rufs"): ufs_write=2, writes to
+ * rufs_BOOT and rufs_USERDATA and to nothing else, refused in the kernel too; and the table the driver copied out of the
+ * loader's page, as a sysctl, so flash/ can check every partition's extent: */
 #define ABI_PARTS_SYSCTL "hakios.recovery.parts"
 #define ABI_RUFS_PREFIX "/dev/rufs_"
 #define ABI_BLOCK_PREFIX "/dev/ufs_"

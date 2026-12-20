@@ -84,8 +84,8 @@ target-check:
 # macOS only: the real link, Apple's linker, no SDK libraries (-nostdlib); ad-hoc signatures (XNU runs nothing unsigned)
 phone:
 	@mkdir -p $(OUT)/phone
-	xcrun clang $(TFLAGS) -static -nostdlib -Wl,-e,_start -o $(OUT)/phone/sxr-app $(APP_SRC)
-	xcrun clang $(TFLAGS) -static -nostdlib -Wl,-e,_start -o $(OUT)/phone/launchd $(INIT_SRC)
+	xcrun clang -Wno-incompatible-sysroot $(TFLAGS) -static -nostdlib -Wl,-e,_start -o $(OUT)/phone/sxr-app $(APP_SRC)
+	xcrun clang -Wno-incompatible-sysroot $(TFLAGS) -static -nostdlib -Wl,-e,_start -o $(OUT)/phone/launchd $(INIT_SRC)
 	codesign -f -s - $(OUT)/phone/sxr-app $(OUT)/phone/launchd
 
 clean:
